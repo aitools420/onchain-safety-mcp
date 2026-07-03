@@ -15,7 +15,7 @@ const { z } = require('zod');
 const API_BASE = (process.env.ONCHAIN_API_BASE || 'https://onchain.wick.pics').replace(/\/$/, '');
 const API_KEY = process.env.ONCHAIN_API_KEY || '';
 
-const server = new McpServer({ name: 'onchain-safety', version: '0.2.0' });
+const server = new McpServer({ name: 'onchain-safety', version: '0.3.0' });
 
 // Shared GET helper — every tool is a thin wrapper over one hosted endpoint.
 async function apiGet(pathAndQuery) {
@@ -32,7 +32,7 @@ server.registerTool(
   'check_token_safety',
   {
     title: 'Check token safety',
-    description: 'Scam/safe verdict for an ERC-20 token on PulseChain, Monad, Base, or BSC. Returns verdict (SAFE / LOW_RISK / CAUTION / HIGH_RISK / LIKELY_RUG / NOT_A_TOKEN / UNKNOWN), a 0-100 score, confidence, and the evidence checks (contract risk, liquidity depth, honeypot transfer-sim, LP-burn). Call this before interacting with, buying, or accepting an unknown token.',
+    description: 'Scam/safe verdict for an ERC-20 token on PulseChain, Monad, Base, or BSC. Returns verdict (SAFE / LOW_RISK / CAUTION / HIGH_RISK / LIKELY_RUG / NOT_A_TOKEN / UNKNOWN), a 0-100 score, confidence, and the evidence checks (contract risk, liquidity depth, honeypot transfer-sim, LP-burn). Call this before interacting with, buying, or accepting an unknown token. Informational only — an automated assessment that can be wrong; a SAFE score is not a guarantee, and this is not financial advice.',
     inputSchema: {
       chain: z.enum(['pulsechain', 'monad', 'base', 'bsc']).describe('chain the token is on'),
       address: z.string().regex(/^0x[a-fA-F0-9]{40}$/).describe('the token contract address (0x…)'),
@@ -55,7 +55,7 @@ server.registerTool(
   'exit_safety',
   {
     title: 'Exit safety / liquidity depth',
-    description: 'Can you sell $X of a token at acceptable slippage? Size-aware price-impact check (on-chain reserves + routed quote) plus the safety verdict. Call this BEFORE buying a position you may need to exit, or before accepting a token as payment.',
+    description: 'Can you sell $X of a token at acceptable slippage? Size-aware price-impact check (on-chain reserves + routed quote) plus the safety verdict. Call this BEFORE buying a position you may need to exit, or before accepting a token as payment. Informational only — an automated assessment that can be wrong; not financial advice.',
     inputSchema: {
       chain: z.enum(['pulsechain', 'monad', 'base', 'bsc']).describe('chain the token is on'),
       token: z.string().regex(/^0x[a-fA-F0-9]{40}$/).describe('the token contract address (0x…)'),
@@ -121,6 +121,31 @@ server.registerTool(
   ({ chain, owner }) => apiGet(`/api/v1/poison-check?chain=${encodeURIComponent(chain)}&owner=${encodeURIComponent(owner)}`),
 );
 
+server.registerTool(
+  'wallet_reputation',
+  {
+    title: 'Wallet reputation (composite)',
+    description: 'Counterparty-hygiene read before transacting WITH a wallet: account shape (EOA/contract), history depth, known-rug holdings, and (with a paid key) drainer-approval exposure + address-poisoning targeting — one deterministic on-chain verdict (CLEAN / LOW_RISK / CAUTION / HIGH_RISK) with signals. NOT an identity, KYC, or sanctions screen.',
+    inputSchema: {
+      chain: z.enum(['pulsechain', 'monad', 'base', 'bsc']).describe('chain the wallet is on'),
+      owner: z.string().regex(/^0x[a-fA-F0-9]{40}$/).describe('the wallet address to assess (0x…)'),
+    },
+  },
+  ({ chain, owner }) => apiGet(`/api/v1/wallet-reputation?chain=${encodeURIComponent(chain)}&owner=${encodeURIComponent(owner)}`),
+);
+
+server.registerTool(
+  'ai_incident_lookup',
+  {
+    title: 'AI-incident / AI-fine lookup',
+    description: 'AI-risk history for a company or vendor: documented AI incidents (3.3K+ from public incident databases), regulatory fines with EUR amounts, and SEC AI-risk disclosures. Vendor due-diligence before you (or your human) rely on an AI product — e.g. "what is the AI incident history of <vendor>?". Substring match; attribution per row; informational only.',
+    inputSchema: {
+      company: z.string().min(2).max(80).describe('company / vendor name to look up'),
+    },
+  },
+  ({ company }) => apiGet(`/api/v1/ai-incidents?company=${encodeURIComponent(company)}`),
+);
+
 server.connect(new StdioServerTransport())
-  .then(() => console.error(`[onchain-safety-mcp] ready — 7 tools: check_token_safety, fresh_rug_radar, exit_safety, check_ownership, safe_to_interact, wallet_approvals, wallet_poison_check (api=${API_BASE}, key=${API_KEY ? 'set' : 'none'})`))
+  .then(() => console.error(`[onchain-safety-mcp] ready — 9 tools: check_token_safety, fresh_rug_radar, exit_safety, check_ownership, safe_to_interact, wallet_approvals, wallet_poison_check, wallet_reputation, ai_incident_lookup (api=${API_BASE}, key=${API_KEY ? 'set' : 'none'})`))
   .catch((e) => { console.error('[onchain-safety-mcp] failed:', e.message); process.exit(1); });
