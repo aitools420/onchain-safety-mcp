@@ -1,5 +1,7 @@
 # onchain-safety-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-aitools420-onchain-safety-mcp-ce503856/badge.svg)](https://www.tensorblock.co/mcp/servers/github-aitools420-onchain-safety-mcp-ce503856)
+
 MCP (Model Context Protocol) server that gives any AI agent **on-chain token-safety tools**
 for **PulseChain, Monad, Base, and BSC** — including **PulseChain, which the major token-safety
 APIs (GoPlus, Honeypot.is) don't support at all** (verified June 2026). If your agent touches
